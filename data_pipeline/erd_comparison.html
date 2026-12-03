@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>청약홈 DB ERD 개선안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f5f1; --surface:#ffffff; --ink:#1d2327; --ink2:#5b646b; --line:#d9d6cc;
+  --old:#b4531f; --old-bg:#fbefe6; --new:#0f7a6c; --new-bg:#e3f4f0; --view:#4a5fa8; --view-bg:#e9edf8;
+  --bad:#c23a2b; --head-raw:#ece8dd; --head-derived:#e6e8ee;
+  --sans:"Noto Sans KR",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --bg:#14181a; --surface:#1c2124; --ink:#e8eaea; --ink2:#9aa5ab; --line:#333b40;
+  --old:#e8935a; --old-bg:#2b2018; --new:#4fc4b3; --new-bg:#15302c; --view:#8da2e8; --view-bg:#1d2338;
+  --bad:#ef6a5a; --head-raw:#2a2f33; --head-derived:#272d3a;}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#14181a; --surface:#1c2124; --ink:#e8eaea; --ink2:#9aa5ab; --line:#333b40;
+  --old:#e8935a; --old-bg:#2b2018; --new:#4fc4b3; --new-bg:#15302c; --view:#8da2e8; --view-bg:#1d2338;
+  --bad:#ef6a5a; --head-raw:#2a2f33; --head-derived:#272d3a;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 var(--sans)}
+main{max-width:1120px;margin:0 auto;padding:36px 20px 64px;display:flex;flex-direction:column;gap:36px}
+h1{font-size:28px;line-height:1.3;margin:0 0 6px;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:19px;margin:0 0 12px;text-wrap:balance}
+.lead{color:var(--ink2);margin:0;max-width:68ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.stat .k{font-size:12.5px;color:var(--ink2)}
+.stat .v{display:flex;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums;margin-top:2px}
+.stat .a{color:var(--old);font-size:18px;font-weight:700}
+.stat .arrow{color:var(--ink2)}
+.stat .b{color:var(--new);font-size:18px;font-weight:700}
+figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.scroll{overflow-x:auto}
+figure svg{display:block;width:100%;min-width:760px;height:auto}
+figcaption{margin-top:10px;color:var(--ink2);font-size:13.5px;max-width:80ch}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;margin-bottom:8px}
+.tag.old{background:var(--old-bg);color:var(--old)} .tag.new{background:var(--new-bg);color:var(--new)}
+/* SVG */
+.tb-body{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
+.tb-head{fill:var(--head-raw)}
+.derived .tb-head{fill:var(--head-derived)}
+.core .tb-head{fill:var(--new-bg)} .core .tb-body{stroke:var(--new)}
+.view .tb-head{fill:var(--view-bg)} .view .tb-body{stroke:var(--view);stroke-dasharray:5 3}
+.raw .tb-body{stroke:var(--old)}
+.tb-name{font:700 13px var(--mono);fill:var(--ink)}
+.tb-sub{font:500 10.5px var(--sans);fill:var(--ink2)}
+.col{font:12px var(--mono);fill:var(--ink)} .col.more{fill:var(--ink2);font-style:italic}
+.ty{font:10.5px var(--mono);fill:var(--ink2)}
+.tg{font:700 9.5px var(--mono)} .tg-pk{fill:#b8860b} .tg-fk{fill:var(--new)} .tg-pk\/fk{fill:var(--new)}
+.ed{fill:none;stroke:var(--ink2);stroke-width:1.5}
+.ed.bad{stroke:var(--bad);stroke-dasharray:5 4}
+.ed.der{stroke-dasharray:4 3;color:var(--view);stroke:var(--view)}
+svg{color:var(--ink2)}
+.lb{font:500 11px var(--sans);fill:var(--ink2)} .bad-t{fill:var(--bad);font-weight:700}
+.card{font:700 11px var(--mono);fill:var(--new)}
+.note{fill:var(--old-bg);stroke:var(--old);stroke-width:1}
+.note-h{font:700 13px var(--sans);fill:var(--old)} .note-t{font:12.5px var(--sans);fill:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--ink2);margin-top:10px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle;border:1.5px solid}
+/* 표 */
+.tblwrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:780px;font-size:14px}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;color:var(--ink2);font-weight:700;background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:700;white-space:nowrap}
+td.o{color:var(--old)} td.n{color:var(--new)}
+.trade{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.trade div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.trade b{display:block;margin-bottom:4px}
+.trade span{color:var(--ink2);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>청약홈 분양정보 DB: 기존 ERD와 개선 ERD</h1>
+<p class="lead">budongsan DB의 현재 구조와, 무결성 점검에서 나온 개선점을 반영한 구조를 나란히 놓고 차이를 정리했습니다. 개선안은 설계 단계이며 아직 DB에 적용하지 않았습니다.</p>
+</header>
+
+<section class="stats" aria-label="핵심 변화">
+<div class="stat"><div class="k">테이블 수</div><div class="v"><span class="a">10개</span><span class="arrow">→</span><span class="b">6개 + 뷰 2개</span></div></div>
+<div class="stat"><div class="k">외래키(FK)</div><div class="v"><span class="a">0개</span><span class="arrow">→</span><span class="b">6개</span></div></div>
+<div class="stat"><div class="k">컬럼 타입</div><div class="v"><span class="a">전부 TEXT</span><span class="arrow">→</span><span class="b">DATE · INT · NUMERIC</span></div></div>
+<div class="stat"><div class="k">공급 유형별 테이블</div><div class="v"><span class="a">4쌍</span><span class="arrow">→</span><span class="b">1쌍</span></div></div>
+</section>
+
+<section>
+<span class="tag old">AS-IS</span>
+<h2>기존 ERD</h2>
+<figure>
+<div class="scroll"><svg viewBox="0 0 1040 700" role="img" aria-label="기존 ERD: 공급 유형별 공고·주택형 테이블 4쌍이 FK 없이 이어져 있고 파생 테이블 2개가 있다"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+<g class="tbl raw">
+<rect class="tb-body" x="20" y="20" width="270" height="170" rx="6"/>
+<path class="tb-head" d="M20 46 V26 a6 6 0 0 1 6 -6 H284 a6 6 0 0 1 6 6 V46 Z"/>
+<text class="tb-name" x="30" y="37">apt_detail</text>
+<text class="tb-sub" x="280" y="37" text-anchor="end">50컬럼</text>
+<text class="tg tg-pk" x="30" y="58">PK</text>
+<text class="col" x="56" y="58">HOUSE_MANAGE_NO</text>
+<text class="ty" x="280" y="58" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="30" y="73">PK</text>
+<text class="col" x="56" y="73">PBLANC_NO</text>
+<text class="ty" x="280" y="73" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="88">HOUSE_NM</text>
+<text class="ty" x="280" y="88" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="103">SUBSCRPT_AREA_CODE_NM</text>
+<text class="ty" x="280" y="103" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="118">BSNS_MBY_NM</text>
+<text class="ty" x="280" y="118" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="133">CNSTRCT_ENTRPS_NM</text>
+<text class="ty" x="280" y="133" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="148">RCRIT_PBLANC_DE</text>
+<text class="ty" x="280" y="148" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="163">TOT_SUPLY_HSHLDCO</text>
+<text class="ty" x="280" y="163" text-anchor="end">TEXT</text>
+<text class="col more" x="56" y="178">… 외 42개 컬럼</text>
+</g>
+<g class="tbl raw">
+<rect class="tb-body" x="350" y="20" width="250" height="170" rx="6"/>
+<path class="tb-head" d="M350 46 V26 a6 6 0 0 1 6 -6 H594 a6 6 0 0 1 6 6 V46 Z"/>
+<text class="tb-name" x="360" y="37">apt_model</text>
+<text class="tb-sub" x="590" y="37" text-anchor="end">18컬럼</text>
+<text class="tg tg-pk" x="360" y="58">PK</text>
+<text class="col" x="386" y="58">HOUSE_MANAGE_NO</text>
+<text class="ty" x="590" y="58" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="360" y="73">PK</text>
+<text class="col" x="386" y="73">PBLANC_NO</text>
+<text class="ty" x="590" y="73" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="360" y="88">PK</text>
+<text class="col" x="386" y="88">MODEL_NO</text>
+<text class="ty" x="590" y="88" text-anchor="end">TEXT</text>
+<text class="col" x="386" y="103">HOUSE_TY</text>
+<text class="ty" x="590" y="103" text-anchor="end">TEXT</text>
+<text class="col" x="386" y="118">SUPLY_AR</text>
+<text class="ty" x="590" y="118" text-anchor="end">TEXT</text>
+<text class="col" x="386" y="133">LTTOT_TOP_AMOUNT</text>
+<text class="ty" x="590" y="133" text-anchor="end">TEXT</text>
+<text class="col" x="386" y="148">SUPLY_HSHLDCO</text>
+<text class="ty" x="590" y="148" text-anchor="end">TEXT</text>
+<text class="col" x="386" y="163">SPSPLY_HSHLDCO</text>
+<text class="ty" x="590" y="163" text-anchor="end">TEXT</text>
+<text class="col more" x="386" y="178">… 외 10개 컬럼</text>
+</g>
+<path class="ed bad" d="M290 65 L350 65"/>
+<text class="lb" x="320" y="59" text-anchor="middle">1 : N</text>
+<text class="lb bad-t" x="320" y="79" text-anchor="middle">FK 없음</text>
+<g class="tbl raw">
+<rect class="tb-body" x="20" y="225" width="270" height="110" rx="6"/>
+<path class="tb-head" d="M20 251 V231 a6 6 0 0 1 6 -6 H284 a6 6 0 0 1 6 6 V251 Z"/>
+<text class="tb-name" x="30" y="242">urbty_detail</text>
+<text class="tb-sub" x="280" y="242" text-anchor="end">26컬럼</text>
+<text class="tg tg-pk" x="30" y="263">PK</text>
+<text class="col" x="56" y="263">HOUSE_MANAGE_NO</text>
+<text class="ty" x="280" y="263" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="30" y="278">PK</text>
+<text class="col" x="56" y="278">PBLANC_NO</text>
+<text class="ty" x="280" y="278" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="293">HOUSE_NM</text>
+<text class="ty" x="280" y="293" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="308">SUBSCRPT_AREA_CODE_NM</text>
+<text class="ty" x="280" y="308" text-anchor="end">TEXT</text>
+<text class="col more" x="56" y="323">… 외 22개 컬럼</text>
+</g>
+<g class="tbl raw">
+<rect class="tb-body" x="350" y="225" width="250" height="140" rx="6"/>
+<path class="tb-head" d="M350 251 V231 a6 6 0 0 1 6 -6 H594 a6 6 0 0 1 6 6 V251 Z"/>
+<text class="tb-name" x="360" y="242">urbty_model</text>
+<text class="tb-sub" x="590" y="242" text-anchor="end">10컬럼</text>
+<text class="tg tg-pk" x="360" y="263">PK</text>
+<text class="col" x="386" y="263">HOUSE_MANAGE_NO</text>
+<text class="ty" x="590" y="263" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="360" y="278">PK</text>
+<text class="col" x="386" y="278">PBLANC_NO</text>
+<text class="ty" x="590" y="278" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="360" y="293">PK</text>
+<text class="col" x="386" y="293">MODEL_NO</text>
+<text class="ty" x="590" y="293" text-anchor="end">TEXT</text>
+<text class="col" x="386" y="308">EXCLUSE_AR</text>
+<text class="ty" x="590" y="308" text-anchor="end">TEXT</text>
+<text class="col" x="386" y="323">SUPLY_AMOUNT</text>
+<text class="ty" x="590" y="323" text-anchor="end">TEXT</text>
+<text class="col" x="386" y="338">SUPLY_HSHLDCO</text>
+<text class="ty" x="590" y="338" text-anchor="end">TEXT</text>
+<text class="col more" x="386" y="353">… 외 4개 컬럼</text>
+</g>
+<path class="ed bad" d="M290 270 L350 270"/>
+<text class="lb" x="320" y="264" text-anchor="middle">1 : N</text>
+<text class="lb bad-t" x="320" y="284" text-anchor="middle">FK 없음</text>
+<g class="tbl raw">
+<rect class="tb-body" x="20" y="400" width="270" height="110" rx="6"/>
+<path class="tb-head" d="M20 426 V406 a6 6 0 0 1 6 -6 H284 a6 6 0 0 1 6 6 V426 Z"/>
+<text class="tb-name" x="30" y="417">remndr_detail</text>
+<text class="tb-sub" x="280" y="417" text-anchor="end">27컬럼</text>
+<text class="tg tg-pk" x="30" y="438">PK</text>
+<text class="col" x="56" y="438">HOUSE_MANAGE_NO</text>
+<text class="ty" x="280" y="438" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="30" y="453">PK</text>
+<text class="col" x="56" y="453">PBLANC_NO</text>
+<text class="ty" x="280" y="453" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="468">HOUSE_NM</text>
+<text class="ty" x="280" y="468" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="483">SUBSCRPT_AREA_CODE_NM</text>
+<text class="ty" x="280" y="483" text-anchor="end">TEXT</text>
+<text class="col more" x="56" y="498">… 외 23개 컬럼</text>
+</g>
+<g class="tbl raw">
+<rect class="tb-body" x="350" y="400" width="250" height="110" rx="6"/>
+<path class="tb-head" d="M350 426 V406 a6 6 0 0 1 6 -6 H594 a6 6 0 0 1 6 6 V426 Z"/>
+<text class="tb-name" x="360" y="417">remndr_model</text>
+<text class="tb-sub" x="590" y="417" text-anchor="end">9컬럼</text>
+<text class="tg tg-pk" x="360" y="438">PK</text>
+<text class="col" x="386" y="438">HOUSE_MANAGE_NO</text>
+<text class="ty" x="590" y="438" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="360" y="453">PK</text>
+<text class="col" x="386" y="453">PBLANC_NO</text>
+<text class="ty" x="590" y="453" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="360" y="468">PK</text>
+<text class="col" x="386" y="468">MODEL_NO</text>
+<text class="ty" x="590" y="468" text-anchor="end">TEXT</text>
+<text class="col" x="386" y="483">SUPLY_HSHLDCO</text>
+<text class="ty" x="590" y="483" text-anchor="end">TEXT</text>
+<text class="col more" x="386" y="498">… 외 5개 컬럼</text>
+</g>
+<path class="ed bad" d="M290 445 L350 445"/>
+<text class="lb" x="320" y="439" text-anchor="middle">1 : N</text>
+<text class="lb bad-t" x="320" y="459" text-anchor="middle">FK 없음</text>
+<g class="tbl raw">
+<rect class="tb-body" x="20" y="560" width="270" height="110" rx="6"/>
+<path class="tb-head" d="M20 586 V566 a6 6 0 0 1 6 -6 H284 a6 6 0 0 1 6 6 V586 Z"/>
+<text class="tb-name" x="30" y="577">optional_detail</text>
+<text class="tb-sub" x="280" y="577" text-anchor="end">26컬럼</text>
+<text class="tg tg-pk" x="30" y="598">PK</text>
+<text class="col" x="56" y="598">HOUSE_MANAGE_NO</text>
+<text class="ty" x="280" y="598" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="30" y="613">PK</text>
+<text class="col" x="56" y="613">PBLANC_NO</text>
+<text class="ty" x="280" y="613" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="628">HOUSE_NM</text>
+<text class="ty" x="280" y="628" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="643">SUBSCRPT_AREA_CODE_NM</text>
+<text class="ty" x="280" y="643" text-anchor="end">TEXT</text>
+<text class="col more" x="56" y="658">… 외 22개 컬럼</text>
+</g>
+<g class="tbl raw">
+<rect class="tb-body" x="350" y="560" width="250" height="110" rx="6"/>
+<path class="tb-head" d="M350 586 V566 a6 6 0 0 1 6 -6 H594 a6 6 0 0 1 6 6 V586 Z"/>
+<text class="tb-name" x="360" y="577">optional_model</text>
+<text class="tb-sub" x="590" y="577" text-anchor="end">7컬럼</text>
+<text class="tg tg-pk" x="360" y="598">PK</text>
+<text class="col" x="386" y="598">HOUSE_MANAGE_NO</text>
+<text class="ty" x="590" y="598" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="360" y="613">PK</text>
+<text class="col" x="386" y="613">PBLANC_NO</text>
+<text class="ty" x="590" y="613" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="360" y="628">PK</text>
+<text class="col" x="386" y="628">MODEL_NO</text>
+<text class="ty" x="590" y="628" text-anchor="end">TEXT</text>
+<text class="col" x="386" y="643">SUPLY_HSHLDCO</text>
+<text class="ty" x="590" y="643" text-anchor="end">TEXT</text>
+<text class="col more" x="386" y="658">… 외 3개 컬럼</text>
+</g>
+<path class="ed bad" d="M290 605 L350 605"/>
+<text class="lb" x="320" y="599" text-anchor="middle">1 : N</text>
+<text class="lb bad-t" x="320" y="619" text-anchor="middle">FK 없음</text>
+<g class="tbl derived">
+<rect class="tb-body" x="700" y="20" width="300" height="155" rx="6"/>
+<path class="tb-head" d="M700 46 V26 a6 6 0 0 1 6 -6 H994 a6 6 0 0 1 6 6 V46 Z"/>
+<text class="tb-name" x="710" y="37">apt_price_clean</text>
+<text class="tb-sub" x="990" y="37" text-anchor="end">정제 테이블</text>
+<text class="tg tg-pk" x="710" y="58">PK</text>
+<text class="col" x="736" y="58">house_manage_no</text>
+<text class="ty" x="990" y="58" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="710" y="73">PK</text>
+<text class="col" x="736" y="73">pblanc_no</text>
+<text class="ty" x="990" y="73" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="710" y="88">PK</text>
+<text class="col" x="736" y="88">model_no</text>
+<text class="ty" x="990" y="88" text-anchor="end">TEXT</text>
+<text class="col" x="736" y="103">house_nm / region</text>
+<text class="ty" x="990" y="103" text-anchor="end">TEXT</text>
+<text class="col" x="736" y="118">pblanc_date</text>
+<text class="ty" x="990" y="118" text-anchor="end">DATE</text>
+<text class="col" x="736" y="133">supply_area_m2</text>
+<text class="ty" x="990" y="133" text-anchor="end">NUMERIC</text>
+<text class="col" x="736" y="148">top_price_manwon</text>
+<text class="ty" x="990" y="148" text-anchor="end">NUMERIC</text>
+<text class="col" x="736" y="163">price_per_pyeong</text>
+<text class="ty" x="990" y="163" text-anchor="end">NUMERIC</text>
+</g>
+<g class="tbl derived">
+<rect class="tb-body" x="700" y="250" width="300" height="110" rx="6"/>
+<path class="tb-head" d="M700 276 V256 a6 6 0 0 1 6 -6 H994 a6 6 0 0 1 6 6 V276 Z"/>
+<text class="tb-name" x="710" y="267">jeju_vs_national</text>
+<text class="tb-sub" x="990" y="267" text-anchor="end">집계 테이블</text>
+<text class="col" x="736" y="288">pblanc_year</text>
+<text class="ty" x="990" y="288" text-anchor="end">INT</text>
+<text class="col" x="736" y="303">area</text>
+<text class="ty" x="990" y="303" text-anchor="end">TEXT</text>
+<text class="col" x="736" y="318">notices</text>
+<text class="ty" x="990" y="318" text-anchor="end">NUMERIC</text>
+<text class="col" x="736" y="333">supply_hshldco</text>
+<text class="ty" x="990" y="333" text-anchor="end">NUMERIC</text>
+<text class="col" x="736" y="348">price_per_pyeong_manwon</text>
+<text class="ty" x="990" y="348" text-anchor="end">NUMERIC</text>
+</g>
+<path class="ed" d="M600 70 L700 70" marker-end="url(#arr)"/>
+<text class="lb" x="650" y="62" text-anchor="middle">JOIN+정제</text>
+<path class="ed" d="M850 175 L850 250" marker-end="url(#arr)"/>
+<text class="lb" x="862" y="203" text-anchor="start">집계 (스크립트 재실행 필요)</text>
+<rect class="note" x="700" y="410" width="300" height="168" rx="6"/>
+<text class="note-h" x="714" y="432" text-anchor="start">기존 구조의 문제</text>
+<text class="note-t" x="714" y="456" text-anchor="start">① 공급 유형별 4쌍 → 전국 분석마다 UNION</text>
+<text class="note-t" x="714" y="476" text-anchor="start">② FK 없음 → 고아 행을 DB가 막지 못함</text>
+<text class="note-t" x="714" y="496" text-anchor="start">③ 전 컬럼 TEXT → 조회마다 ::date, ::numeric</text>
+<text class="note-t" x="714" y="516" text-anchor="start">④ 단지·회사·지역이 문자열 → 중복·표기 흔들림</text>
+<text class="note-t" x="714" y="536" text-anchor="start">⑤ upsert 덮어쓰기 → 정정 이력 소실</text>
+<text class="note-t" x="714" y="556" text-anchor="start">⑥ 파생 테이블은 수동 재생성</text></svg></div>
+<figcaption>공급 유형(APT, 오피스텔·도시형, 잔여세대, 임의공급)마다 공고와 주택형 테이블이 따로 있고, 둘 사이 관계는 FK 없이 키 값이 같다는 약속으로만 유지됩니다. 분석용 테이블 2개는 스크립트를 다시 실행해야 갱신됩니다.</figcaption>
+</figure>
+<div class="legend"><span><i style="border-color:var(--old)"></i>적재된 원본 테이블</span><span><i style="border-color:var(--line);background:var(--head-derived)"></i>파생 테이블</span><span><i style="border-color:var(--bad);border-style:dashed"></i>FK 없는 논리 관계</span></div>
+</section>
+
+<section>
+<span class="tag new">TO-BE</span>
+<h2>개선 ERD</h2>
+<figure>
+<div class="scroll"><svg viewBox="0 0 1040 700" role="img" aria-label="개선 ERD: 지역, 단지, 회사, 공고, 주택형, 변경이력 6개 테이블에 FK가 걸리고 분석용 뷰 2개가 파생된다"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+<g class="tbl core">
+<rect class="tb-body" x="20" y="20" width="230" height="95" rx="6"/>
+<path class="tb-head" d="M20 46 V26 a6 6 0 0 1 6 -6 H244 a6 6 0 0 1 6 6 V46 Z"/>
+<text class="tb-name" x="30" y="37">region</text>
+<text class="tb-sub" x="240" y="37" text-anchor="end">지역 마스터</text>
+<text class="tg tg-pk" x="30" y="58">PK</text>
+<text class="col" x="56" y="58">region_id</text>
+<text class="ty" x="240" y="58" text-anchor="end">SMALLINT</text>
+<text class="col" x="56" y="73">sido</text>
+<text class="ty" x="240" y="73" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="88">sigungu</text>
+<text class="ty" x="240" y="88" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="103">area_code</text>
+<text class="ty" x="240" y="103" text-anchor="end">TEXT</text>
+</g>
+<g class="tbl core">
+<rect class="tb-body" x="20" y="170" width="230" height="110" rx="6"/>
+<path class="tb-head" d="M20 196 V176 a6 6 0 0 1 6 -6 H244 a6 6 0 0 1 6 6 V196 Z"/>
+<text class="tb-name" x="30" y="187">complex</text>
+<text class="tb-sub" x="240" y="187" text-anchor="end">단지</text>
+<text class="tg tg-pk" x="30" y="208">PK</text>
+<text class="col" x="56" y="208">complex_id</text>
+<text class="ty" x="240" y="208" text-anchor="end">BIGINT</text>
+<text class="tg tg-fk" x="30" y="223">FK</text>
+<text class="col" x="56" y="223">region_id</text>
+<text class="ty" x="240" y="223" text-anchor="end">SMALLINT</text>
+<text class="col" x="56" y="238">complex_name</text>
+<text class="ty" x="240" y="238" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="253">address</text>
+<text class="ty" x="240" y="253" text-anchor="end">TEXT</text>
+<text class="col" x="56" y="268">UNIQUE(name, region, address)</text>
+</g>
+<g class="tbl core">
+<rect class="tb-body" x="330" y="20" width="300" height="245" rx="6"/>
+<path class="tb-head" d="M330 46 V26 a6 6 0 0 1 6 -6 H624 a6 6 0 0 1 6 6 V46 Z"/>
+<text class="tb-name" x="340" y="37">notice</text>
+<text class="tb-sub" x="620" y="37" text-anchor="end">공고 (4종 통합)</text>
+<text class="tg tg-pk" x="340" y="58">PK</text>
+<text class="col" x="366" y="58">notice_id</text>
+<text class="ty" x="620" y="58" text-anchor="end">TEXT</text>
+<text class="tg tg-fk" x="340" y="73">FK</text>
+<text class="col" x="366" y="73">complex_id</text>
+<text class="ty" x="620" y="73" text-anchor="end">BIGINT</text>
+<text class="tg tg-fk" x="340" y="88">FK</text>
+<text class="col" x="366" y="88">developer_id</text>
+<text class="ty" x="620" y="88" text-anchor="end">INT</text>
+<text class="tg tg-fk" x="340" y="103">FK</text>
+<text class="col" x="366" y="103">builder_id</text>
+<text class="ty" x="620" y="103" text-anchor="end">INT</text>
+<text class="col" x="366" y="118">supply_type</text>
+<text class="ty" x="620" y="118" text-anchor="end">ENUM</text>
+<text class="col" x="366" y="133">house_dtl_secd / rent_type</text>
+<text class="ty" x="620" y="133" text-anchor="end">TEXT</text>
+<text class="col" x="366" y="148">pblanc_date</text>
+<text class="ty" x="620" y="148" text-anchor="end">DATE</text>
+<text class="col" x="366" y="163">rcept_bgn / rcept_end</text>
+<text class="ty" x="620" y="163" text-anchor="end">DATE</text>
+<text class="col" x="366" y="178">winner_date</text>
+<text class="ty" x="620" y="178" text-anchor="end">DATE</text>
+<text class="col" x="366" y="193">contract_bgn / contract_end</text>
+<text class="ty" x="620" y="193" text-anchor="end">DATE</text>
+<text class="col" x="366" y="208">total_supply</text>
+<text class="ty" x="620" y="208" text-anchor="end">INT</text>
+<text class="col" x="366" y="223">pblanc_url</text>
+<text class="ty" x="620" y="223" text-anchor="end">TEXT</text>
+<text class="col" x="366" y="238">attrs</text>
+<text class="ty" x="620" y="238" text-anchor="end">JSONB</text>
+<text class="col" x="366" y="253">first_seen_at / updated_at</text>
+<text class="ty" x="620" y="253" text-anchor="end">TIMESTAMPTZ</text>
+</g>
+<g class="tbl core">
+<rect class="tb-body" x="720" y="20" width="250" height="80" rx="6"/>
+<path class="tb-head" d="M720 46 V26 a6 6 0 0 1 6 -6 H964 a6 6 0 0 1 6 6 V46 Z"/>
+<text class="tb-name" x="730" y="37">company</text>
+<text class="tb-sub" x="960" y="37" text-anchor="end">사업주체·시공사</text>
+<text class="tg tg-pk" x="730" y="58">PK</text>
+<text class="col" x="756" y="58">company_id</text>
+<text class="ty" x="960" y="58" text-anchor="end">INT</text>
+<text class="col" x="756" y="73">name</text>
+<text class="ty" x="960" y="73" text-anchor="end">TEXT</text>
+<text class="col" x="756" y="88">UNIQUE(name)</text>
+</g>
+<g class="tbl core">
+<rect class="tb-body" x="330" y="330" width="300" height="170" rx="6"/>
+<path class="tb-head" d="M330 356 V336 a6 6 0 0 1 6 -6 H624 a6 6 0 0 1 6 6 V356 Z"/>
+<text class="tb-name" x="340" y="347">notice_model</text>
+<text class="tb-sub" x="620" y="347" text-anchor="end">주택형 (4종 통합)</text>
+<text class="tg tg-pk/fk" x="340" y="368">PK/FK</text>
+<text class="col" x="376" y="368">notice_id</text>
+<text class="ty" x="620" y="368" text-anchor="end">TEXT</text>
+<text class="tg tg-pk" x="340" y="383">PK</text>
+<text class="col" x="366" y="383">model_no</text>
+<text class="ty" x="620" y="383" text-anchor="end">TEXT</text>
+<text class="col" x="366" y="398">house_ty</text>
+<text class="ty" x="620" y="398" text-anchor="end">TEXT</text>
+<text class="col" x="366" y="413">supply_area_m2</text>
+<text class="ty" x="620" y="413" text-anchor="end">NUMERIC</text>
+<text class="col" x="366" y="428">exclusive_area_m2</text>
+<text class="ty" x="620" y="428" text-anchor="end">NUMERIC</text>
+<text class="col" x="366" y="443">top_price_manwon</text>
+<text class="ty" x="620" y="443" text-anchor="end">INT</text>
+<text class="col" x="366" y="458">supply_hshldco</text>
+<text class="ty" x="620" y="458" text-anchor="end">INT</text>
+<text class="col" x="366" y="473">spsply_hshldco</text>
+<text class="ty" x="620" y="473" text-anchor="end">INT</text>
+<text class="col" x="366" y="488">attrs</text>
+<text class="ty" x="620" y="488" text-anchor="end">JSONB</text>
+</g>
+<g class="tbl core">
+<rect class="tb-body" x="720" y="330" width="250" height="110" rx="6"/>
+<path class="tb-head" d="M720 356 V336 a6 6 0 0 1 6 -6 H964 a6 6 0 0 1 6 6 V356 Z"/>
+<text class="tb-name" x="730" y="347">notice_history</text>
+<text class="tb-sub" x="960" y="347" text-anchor="end">변경 이력</text>
+<text class="tg tg-pk" x="730" y="368">PK</text>
+<text class="col" x="756" y="368">history_id</text>
+<text class="ty" x="960" y="368" text-anchor="end">BIGINT</text>
+<text class="tg tg-fk" x="730" y="383">FK</text>
+<text class="col" x="756" y="383">notice_id</text>
+<text class="ty" x="960" y="383" text-anchor="end">TEXT</text>
+<text class="col" x="756" y="398">changed_at</text>
+<text class="ty" x="960" y="398" text-anchor="end">TIMESTAMPTZ</text>
+<text class="col" x="756" y="413">changed_cols</text>
+<text class="ty" x="960" y="413" text-anchor="end">JSONB</text>
+<text class="col" x="756" y="428">snapshot</text>
+<text class="ty" x="960" y="428" text-anchor="end">JSONB</text>
+</g>
+<g class="tbl view">
+<rect class="tb-body" x="20" y="560" width="450" height="80" rx="6"/>
+<path class="tb-head" d="M20 586 V566 a6 6 0 0 1 6 -6 H464 a6 6 0 0 1 6 6 V586 Z"/>
+<text class="tb-name" x="30" y="577">v_price_clean</text>
+<text class="tb-sub" x="460" y="577" text-anchor="end">VIEW</text>
+<text class="col" x="56" y="598">notice ⨝ notice_model ⨝ complex ⨝ region</text>
+<text class="col" x="56" y="613">분양주택만, 추가입주자 제외, 평당가 300~20,000</text>
+<text class="col" x="56" y="628">price_per_pyeong = price / (area / 3.3058)</text>
+</g>
+<g class="tbl view">
+<rect class="tb-body" x="520" y="560" width="450" height="80" rx="6"/>
+<path class="tb-head" d="M520 586 V566 a6 6 0 0 1 6 -6 H964 a6 6 0 0 1 6 6 V586 Z"/>
+<text class="tb-name" x="530" y="577">mv_region_year_summary</text>
+<text class="tb-sub" x="960" y="577" text-anchor="end">MATERIALIZED VIEW</text>
+<text class="col" x="556" y="598">region × year 집계</text>
+<text class="col" x="556" y="613">notices, supply, price_per_pyeong</text>
+<text class="col" x="556" y="628">REFRESH MATERIALIZED VIEW 로 갱신</text>
+</g>
+<path class="ed" d="M135 115 L135 170"/>
+<text class="card" x="127" y="129" text-anchor="end">1</text>
+<text class="card" x="127" y="166" text-anchor="end">N</text>
+<path class="ed" d="M250 215 L330 215"/>
+<text class="card" x="262" y="208" text-anchor="middle">1</text>
+<text class="card" x="320" y="208" text-anchor="middle">N</text>
+<path class="ed" d="M720 48 L630 48"/>
+<text class="lb" x="675" y="42" text-anchor="middle">developer</text>
+<path class="ed" d="M720 76 L630 76"/>
+<text class="lb" x="675" y="70" text-anchor="middle">builder</text>
+<text class="card" x="712" y="60" text-anchor="end">1</text>
+<text class="card" x="640" y="60" text-anchor="middle">N</text>
+<path class="ed" d="M480 265 L480 330"/>
+<text class="card" x="472" y="279" text-anchor="end">1</text>
+<text class="card" x="472" y="326" text-anchor="end">N</text>
+<path class="ed" d="M630 250 L675 250 L675 370 L720 370"/>
+<text class="card" x="640" y="244" text-anchor="middle">1</text>
+<text class="card" x="708" y="364" text-anchor="end">N</text>
+<path class="ed der" d="M400 500 L400 560" marker-end="url(#arr)"/>
+<text class="lb" x="408" y="530" text-anchor="start">SELECT</text>
+<path class="ed der" d="M470 600 L520 600" marker-end="url(#arr)"/>
+<text class="lb" x="495" y="592" text-anchor="middle">집계</text></svg></div>
+<figcaption>지역, 단지, 회사를 별도 엔터티로 분리하고 공고와 주택형은 공급 유형 구분 컬럼으로 통합했습니다. 모든 관계에 FK를 걸고, 분석용 테이블은 뷰로 바꿔 원본이 바뀌면 REFRESH만으로 따라오게 했습니다.</figcaption>
+</figure>
+<div class="legend"><span><i style="border-color:var(--new);background:var(--new-bg)"></i>핵심 테이블</span><span><i style="border-color:var(--view);border-style:dashed;background:var(--view-bg)"></i>뷰</span><span>1 : N = 한 쪽에 하나, 다른 쪽에 여러 개</span></div>
+</section>
+
+<section>
+<h2>항목별 차이점</h2>
+<div class="tblwrap"><table>
+<thead><tr><th>항목</th><th>기존</th><th>개선</th><th>얻는 것</th></tr></thead>
+<tbody>
+<tr><td>테이블 구조</td><td class="o">공급 유형별 공고·주택형 4쌍(8개) + 파생 2개</td><td class="n">notice / notice_model 2개로 통합, 유형별 고유 값은 attrs(JSONB)에 보관</td><td>전국 단위 조회에 UNION이 필요 없고 새 공급 유형이 생겨도 테이블을 늘리지 않는다</td></tr>
+<tr><td>참조 무결성</td><td class="o">FK 0개, 고아 행은 테스트로만 확인</td><td class="n">FK 6개 (complex, notice, notice_model, notice_history 등)</td><td>공고 없는 주택형이 DB 수준에서 적재되지 않는다</td></tr>
+<tr><td>데이터 타입</td><td class="o">전 컬럼 TEXT, 쿼리마다 ::date, ::numeric</td><td class="n">DATE, INT, NUMERIC, ENUM, TIMESTAMPTZ</td><td>잘못된 값이 적재 시점에 걸러지고 인덱스·범위 조회가 빨라진다</td></tr>
+<tr><td>단지</td><td class="o">엔터티 없음. 같은 이름 공고가 37개 이름에서 중복</td><td class="n">complex 테이블 (지역 + 단지명 + 주소로 식별)</td><td>단지별 분양가 추이와 재공고 묶음 분석이 가능하고 공고수 과다 집계를 막는다</td></tr>
+<tr><td>사업주체·시공사</td><td class="o">공고마다 문자열 (1,404 / 990종)</td><td class="n">company 테이블, notice가 developer_id / builder_id로 참조</td><td>회사별 공급량·분양가 분석, 표기 차이(㈜ 등) 정규화</td></tr>
+<tr><td>지역</td><td class="o">시도 이름 문자열</td><td class="n">region 마스터 (시도, 시군구, 코드)</td><td>제주시 / 서귀포시처럼 시군구 단위 비교가 가능</td></tr>
+<tr><td>변경 이력</td><td class="o">upsert 덮어쓰기, collected_at만 유지</td><td class="n">notice_history에 변경 컬럼과 스냅샷 저장</td><td>분양가 정정과 일정 변경을 추적할 수 있다</td></tr>
+<tr><td>분석용 테이블</td><td class="o">apt_price_clean, jeju_vs_national을 스크립트로 재생성</td><td class="n">v_price_clean (VIEW), mv_region_year_summary (MATERIALIZED VIEW)</td><td>정제 기준이 SQL 한 곳에 남고 REFRESH 한 번으로 갱신</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>개선안의 대가</h2>
+<div class="trade">
+<div><b>적재 스크립트를 다시 써야 한다</b><span>응답을 4종 → 통합 테이블로 매핑하고, 타입 변환과 회사·단지 upsert 순서를 관리해야 한다.</span></div>
+<div><b>단지 식별은 추정이 들어간다</b><span>API에 단지 ID가 없어 이름 + 지역 + 주소로 묶는다. 표기가 다르면 같은 단지가 둘로 나뉠 수 있어 검수가 필요하다.</span></div>
+<div><b>attrs(JSONB) 컬럼은 조회가 불편하다</b><span>자주 쓰는 컬럼은 정식 컬럼으로 승격하고, 드물게 쓰는 값만 JSONB에 두는 기준이 필요하다.</span></div>
+<div><b>회사명 정규화 규칙이 필요하다</b><span>㈜, (주), 공백 차이를 같은 회사로 볼지 정해야 하며 합병·상호 변경은 별도 처리해야 한다.</span></div>
+</div>
+</section>
+</main>
+</body>
+</html>
